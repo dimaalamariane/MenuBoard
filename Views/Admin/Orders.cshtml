@@ -1,0 +1,54 @@
+@model List<MenuBoard.Models.Order>
+@{ ViewData["Title"] = "All Orders"; Layout = "_Layout"; }
+
+<!-- Top Navbar -->
+<div class="navbar-custom d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex align-items-center gap-3">
+        <img src="~/images/dwcc-logo.png" alt="DWCC Logo" style="width: 45px; height: 45px; object-fit: contain;">
+        <div>
+            <h5 class="m-0 fw-bold">MENUBOARD</h5>
+            <small class="text-muted" style="font-size: 0.7rem; letter-spacing: 1px;">DWCC CANTEEN</small>
+        </div>
+    </div>
+    <div class="d-flex gap-4 fw-bold small text-muted">
+        <a href="/Admin" class="text-muted text-decoration-none">MENU</a>
+        <a href="/Admin/Orders" class="text-dark text-decoration-none">ORDERS</a>
+        <a href="/Admin/Activity" class="text-muted text-decoration-none">ACTIVITY</a>
+    </div>
+    <div class="bg-brand rounded-pill px-3 py-1 fw-bold" style="font-size: 0.8rem;">
+        CANTEEN ADMIN
+    </div>
+</div>
+
+<div class="container-fluid px-4">
+    <h2 class="fw-bold mb-4">Order History</h2>
+    <div class="card p-4">
+        <table class="table table-hover align-middle">
+            <thead class="text-muted small">
+                <tr>
+                    <th>CODE</th>
+                    <th>TIME</th>
+                    <th>ITEMS</th>
+                    <th>TOTAL</th>
+                    <th>STATUS</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var o in Model)
+                {
+                    <tr>
+                        <td class="fw-bold text-brand">@o.Code</td>
+                        <td class="small text-muted">@o.CreatedAt.ToString("MMM dd, hh:mm tt")</td>
+                        <td class="small">@string.Join(", ", o.Items.Select(i => $"{i.Quantity}x {i.ItemName}"))</td>
+                        <td class="fw-bold">₱@o.Total.ToString("F2")</td>
+                        <td>
+                            <span class="badge @(o.Status == MenuBoard.Models.OrderStatus.Confirmed ? "bg-success" : o.Status == MenuBoard.Models.OrderStatus.Voided ? "bg-danger" : "bg-warning text-dark")">
+                                @o.Status
+                            </span>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

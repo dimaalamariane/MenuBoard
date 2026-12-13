@@ -1,0 +1,48 @@
+@model List<MenuBoard.Models.AuditLog>
+@{ ViewData["Title"] = "Admin Activity"; Layout = "_Layout"; }
+
+<!-- Top Navbar -->
+<div class="navbar-custom d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex align-items-center gap-3">
+        <img src="~/images/dwcc-logo.png" alt="DWCC Logo" style="width: 45px; height: 45px; object-fit: contain;">
+        <div>
+            <h5 class="m-0 fw-bold">MENUBOARD</h5>
+            <small class="text-muted" style="font-size: 0.7rem; letter-spacing: 1px;">DWCC CANTEEN</small>
+        </div>
+    </div>
+    <div class="d-flex gap-4 fw-bold small text-muted">
+        <a href="/Admin" class="text-muted text-decoration-none">MENU</a>
+        <a href="/Admin/Orders" class="text-muted text-decoration-none">ORDERS</a>
+        <a href="/Admin/Activity" class="text-dark text-decoration-none">ACTIVITY</a>
+    </div>
+    <div class="bg-brand rounded-pill px-3 py-1 fw-bold" style="font-size: 0.8rem;">
+        CANTEEN ADMIN
+    </div>
+</div>
+
+<div class="container-fluid px-4">
+    <h2 class="fw-bold mb-4">System Audit Log</h2>
+    <div class="card p-4">
+        <table class="table table-striped align-middle">
+            <thead class="text-muted small">
+                <tr>
+                    <th>DATE & TIME</th>
+                    <th>STAFF</th>
+                    <th>ACTION</th>
+                    <th>DETAILS</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var log in Model)
+                {
+                    <tr>
+                        <td class="small text-muted">@log.When.ToString("MMM dd, yyyy - hh:mm tt")</td>
+                        <td><span class="badge bg-secondary">@log.Who</span></td>
+                        <td class="fw-bold @(log.Action.Contains("VOID") ? "text-danger" : "text-brand")">@log.Action</td>
+                        <td>@log.Details</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

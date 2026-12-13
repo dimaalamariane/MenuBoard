@@ -1,0 +1,57 @@
+@model List<MenuBoard.Models.MenuItem>
+@{ ViewData["Title"] = "Cashier Menu"; Layout = "_Layout"; }
+
+<div class="navbar-custom d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex align-items-center gap-3">
+        <img src="~/images/dwcc-logo.png" alt="DWCC Logo" style="width: 45px; height: 45px; object-fit: contain;">
+        <div>
+            <h5 class="m-0 fw-bold">MENUBOARD</h5>
+            <small class="text-muted" style="font-size: 0.7rem; letter-spacing: 1px;">DWCC CANTEEN</small>
+        </div>
+    </div>
+    <div class="d-flex gap-4 fw-bold small text-muted">
+        <a href="/Cashier/Menu" class="text-dark text-decoration-none">MENU</a>
+        <a href="/Cashier" class="text-muted text-decoration-none">ORDERS</a>
+        <a href="/Cashier/Activity" class="text-muted text-decoration-none">ACTIVITY</a>
+    </div>
+    <div class="bg-brand rounded-pill px-3 py-1 fw-bold" style="font-size: 0.8rem;">
+        CASHIER · SHIFT 1
+    </div>
+</div>
+
+<div class="container-fluid px-4">
+    <h2 class="fw-bold mb-4">Current Menu & Stock</h2>
+    <div class="card p-4">
+        <table class="table table-hover align-middle">
+            <thead class="text-muted small">
+                <tr>
+                    <th>ITEM</th>
+                    <th>CATEGORY</th>
+                    <th>PRICE</th>
+                    <th>STATUS</th>
+                    <th>STOCK</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td class="fw-bold">@item.Name</td>
+                        <td>@item.Category</td>
+                        <td class="fw-bold">₱@item.Price.ToString("F2")</td>
+                        <td>
+                            @if(item.Status == MenuBoard.Models.ItemStatus.Available) {
+                                <span class="badge bg-success">Available</span>
+                            } else if (item.Status == MenuBoard.Models.ItemStatus.LowStock) {
+                                <span class="badge bg-warning text-dark">Low Stock</span>
+                            } else {
+                                <span class="badge bg-danger">Sold Out</span>
+                            }
+                        </td>
+                        <td class="fw-bold">@item.Stock</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

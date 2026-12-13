@@ -1,0 +1,223 @@
+@model List<MenuBoard.Models.Order>
+@{ ViewData["Title"] = "Cashier"; Layout = "_Layout"; }
+
+<!-- Top Navbar -->
+<div class="navbar-custom d-flex justify-content-between align-items-center mb-5">
+    <div class="d-flex align-items-center gap-3">
+        <img src="~/images/dwcc-logo.png" alt="DWCC Logo" style="width: 45px; height: 45px; object-fit: contain;">
+        <div>
+            <h5 class="m-0 fw-bold">MENUBOARD</h5>
+            <small class="text-muted" style="font-size: 0.7rem; letter-spacing: 1px;">DWCC CANTEEN</small>
+        </div>
+    </div>
+    <div class="d-flex gap-4 fw-bold small text-muted">
+        <a href="/Cashier/Menu" class="text-muted text-decoration-none">MENU</a>
+        <a href="/Cashier" class="text-dark text-decoration-none">ORDERS</a>
+        <a href="/Cashier/Activity" class="text-muted text-decoration-none">ACTIVITY</a>
+    </div>
+    <div class="bg-brand rounded-pill px-3 py-1 fw-bold" style="font-size: 0.8rem;">
+        CASHIER · SHIFT 1
+    </div>
+</div>
+
+<div class="container-fluid px-4">
+    <h2 class="fw-bold mb-1">Verify pre-orders</h2>
+    <p class="text-muted mb-5">Retrieve the order, confirm the items, then complete the sale at the register.</p>
+
+    <div class="row g-4">
+        <!-- Left Side -->
+        <div class="col-lg-4">
+            <div class="card p-4 mb-4 bg-brand text-white border-0 shadow-sm">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <h6 class="fw-bold opacity-75 m-0">Today's Sales</h6>
+                </div>
+                <h2 class="fw-bold m-0 mb-1">₱@ViewBag.TodaysSales.ToString("F2")</h2>
+                <small class="opacity-75">@ViewBag.CompletedCount orders completed today</small>
+            </div>
+
+            <div class="card p-4 mb-4">
+                <h6 class="fw-bold text-muted mb-3">Find an order</h6>
+                <input id="codeInput" class="form-control form-control-lg text-uppercase fw-bold mb-3 font-monospace" placeholder="MB-XXXXX" style="border: 2px solid #E5E7EB;" autofocus onkeypress="handleEnter(event)">
+                <button class="btn btn-brand w-100 py-3" onclick="verifyOrder()">↻ Retrieve order</button>
+            </div>
+
+            <div class="card p-4">
+                <h6 class="fw-bold text-muted mb-3">Waiting for pickup</h6>
+                @if (Model.Count == 0)
+                {
+                    <p class="small text-muted mb-0">No pending orders.</p>
+                }
+                else
+                {
+                    int index = 0;
+                    foreach (var o in Model)
+                    {
+                        <div class="d-flex justify-content-between align-items-center p-2 border-bottom">
+                            <div>
+                                <strong class="text-brand" style="font-size: 1.1rem;">@o.Code</strong>
+                                @if (index == 0) { <span class="badge bg-success ms-2" style="font-size: 0.65rem;">NEXT UP</span> }
+                                <br>
+                                <small class="text-muted">@o.CreatedAt.ToString("hh:mm tt")</small>
+                            </div>
+                            <button class="btn btn-sm btn-outline-dark fw-bold" onclick="loadOrder('@o.Code')">Load</button>
+                        </div>
+                        index++;
+                    }
+                }
+            </div>
+        </div>
+
+        <!-- Right Side -->
+        <div class="col-lg-8">
+            <div id="resultContainer" class="card p-4 d-none">
+                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                    <div>
+                        <h4 class="fw-bold m-0" id="resCode">Order MB-XXXXX</h4>
+                        <small class="text-muted" id="resTime">Placed today at --:--</small>
+                    </div>
+                    <span class="badge bg-warning bg-opacity-25 text-warning px-3 py-2 rounded-pill" id="resStatus">AWAITING CASHIER</span>
+                </div>
+
+                <div class="d-flex gap-3 mb-4 small text-muted" id="stepIndicator">
+                    <span class="fw-bold text-brand">01 Order code matched</span>
+                    <span>→</span>
+                    <span class="fw-bold text-brand">02 Check items</span>
+                    <span>→</span>
+                    <span>03 Confirm at register</span>
+                </div>
+
+                <table class="table table-borderless mb-4">
+                    <thead>
+                        <tr class="text-muted small border-bottom">
+                            <th>ORDER ITEMS</th>
+                            <th class="text-center">QTY</th>
+                            <th class="text-end">AMOUNT</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resItems"></tbody>
+                </table>
+
+                <div class="d-flex justify-content-between align-items-center border-top pt-3 mb-4">
+                    <span class="fw-bold text-muted">TOTAL TO COLLECT AT REGISTER</span>
+                    <h3 class="fw-bold m-0" id="resTotal">₱0.00</h3>
+                </div>
+
+                <div id="actionsContainer">
+                    <div class="d-flex justify-content-between align-items-center mb-4" id="confirmSection">
+                        <p class="small text-muted m-0">Payment happens here, in person.</p>
+                        <button class="btn btn-brand px-5 py-3" onclick="confirmOrder()" id="confirmBtn">✔ Confirm & complete</button>
+                    </div>
+
+                    <div class="bg-light p-4 rounded-4 border border-danger border-opacity-25" id="voidSection">
+                        <div class="d-flex align-items-start gap-3">
+                            <div class="text-danger fs-4">⚠</div>
+                            <div class="w-100">
+                                <h6 class="fw-bold text-danger m-0">Void requires authorization</h6>
+                                <p class="small text-muted mb-2">Select a reason and enter a manager PIN.</p>
+                                
+                                <input type="hidden" id="voidReason" value="">
+                                <div class="d-flex flex-wrap gap-2 mb-3">
+                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill void-chip" onclick="setVoidReason('Customer changed mind', this)">Changed mind</button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill void-chip" onclick="setVoidReason('Item became unavailable', this)">Out of stock</button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill void-chip" onclick="setVoidReason('Duplicate order', this)">Duplicate</button>
+                                </div>
+
+                                <div class="d-flex gap-2">
+                                    <input type="password" id="voidPin" class="form-control w-50" placeholder="Manager PIN (1234)">
+                                    <button class="btn btn-outline-danger fw-bold px-4 w-50" onclick="voidOrder()">Request void</button>
+                                    <button class="btn btn-light border fw-bold px-3" onclick="clearVoidForm()">↻</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="nextOrderSection" class="d-none text-center mt-3">
+                    <div id="statusMessage" class="alert mb-3"></div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-outline-dark fw-bold px-5 py-3 w-100" onclick="resetCashierScreen()">Process Next Order →</button>
+                        <button class="btn btn-dark fw-bold px-4 py-3" onclick="window.print()">🖨 Print Receipt</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+let currentOrderCode = "";
+const successSound = new Audio('https://actions.google.com/sounds/v1/cart/cash_register.ogg');
+const errorSound = new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');
+
+function handleEnter(event) { if (event.key === "Enter") verifyOrder(); }
+function loadOrder(code) { document.getElementById('codeInput').value = code; verifyOrder(); }
+function clearVoidForm() { document.getElementById('voidReason').value = ''; document.getElementById('voidPin').value = ''; document.querySelectorAll('.void-chip').forEach(b => b.classList.remove('active', 'bg-danger', 'text-white')); }
+function setVoidReason(reason, btn) { document.getElementById('voidReason').value = reason; document.querySelectorAll('.void-chip').forEach(b => b.classList.remove('active', 'bg-danger', 'text-white')); btn.classList.add('active', 'bg-danger', 'text-white'); }
+
+async function verifyOrder() {
+    const code = document.getElementById('codeInput').value.trim().toUpperCase();
+    if (!code) return;
+    
+    const res = await fetch('/Cashier/Verify?code=' + encodeURIComponent(code));
+    const data = await res.json();
+    
+    if (!data.found) { errorSound.play().catch(e=>{}); alert("❌ Order not found."); return; }
+    successSound.play().catch(e=>{});
+
+    document.getElementById('resultContainer').classList.remove('d-none');
+    document.getElementById('resCode').innerText = "Order " + data.code;
+    document.getElementById('resTime').innerText = "Placed " + data.createdAt;
+    document.getElementById('resTotal').innerText = "₱" + data.total.toFixed(2);
+    currentOrderCode = data.code;
+
+    // Render Items Correctly
+    let rows = "";
+    rows += `<tr><td colspan="3" class="pb-3"><span class="badge bg-dark fs-6 me-2">${data.orderType}</span><span class="badge bg-secondary fs-6">${data.paymentMethod}</span></td></tr>`;
+
+    data.items.forEach(i => {
+        rows += `
+        <tr class="border-bottom">
+            <td><div class="fw-bold">${i.name}</div></td>
+            <td class="text-center fw-bold">${i.qty}</td>
+            <td class="text-end fw-bold">₱${(i.price * i.qty).toFixed(2)}</td>
+        </tr>`;
+    });
+    document.getElementById('resItems').innerHTML = rows;
+
+    const statusBadge = document.getElementById('resStatus');
+    const stepIndicator = document.getElementById('stepIndicator');
+    const actionsContainer = document.getElementById('actionsContainer');
+    const nextOrderSection = document.getElementById('nextOrderSection');
+    const statusMessage = document.getElementById('statusMessage');
+
+    actionsContainer.classList.add('d-none');
+    nextOrderSection.classList.add('d-none');
+    clearVoidForm();
+
+    if (data.status === 'Voided') {
+        statusBadge.className = "badge bg-danger text-white px-3 py-2 rounded-pill"; statusBadge.innerText = "VOIDED"; stepIndicator.classList.add('d-none');
+        statusMessage.className = "alert alert-danger fw-bold"; statusMessage.innerHTML = `🚫 Order was VOIDED.`; nextOrderSection.classList.remove('d-none');
+    } else if (data.status === 'Confirmed') {
+        statusBadge.className = "badge bg-success text-white px-3 py-2 rounded-pill"; statusBadge.innerText = "CONFIRMED"; stepIndicator.classList.add('d-none');
+        statusMessage.className = "alert alert-success fw-bold"; statusMessage.innerHTML = `✅ Order is CONFIRMED and paid.`; nextOrderSection.classList.remove('d-none');
+    } else {
+        statusBadge.className = "badge bg-warning bg-opacity-25 text-warning px-3 py-2 rounded-pill"; statusBadge.innerText = "AWAITING CASHIER"; stepIndicator.classList.remove('d-none'); actionsContainer.classList.remove('d-none');
+        
+        // Auto Print for QR
+        if (data.paymentMethod === "QR") { setTimeout(() => { window.print(); }, 800); }
+    }
+}
+
+async function confirmOrder() { await fetch('/Cashier/Confirm?code=' + currentOrderCode, { method: 'POST' }); verifyOrder(); }
+async function voidOrder() {
+    const reason = document.getElementById('voidReason').value;
+    const pin = document.getElementById('voidPin').value;
+    if (!reason) { alert("Select a reason."); return; }
+    if (pin !== "1234") { alert("Invalid PIN."); return; }
+    await fetch(`/Cashier/Void?code=${currentOrderCode}&reason=${encodeURIComponent(reason)}&staff=Manager`, { method: 'POST' });
+    verifyOrder(); 
+}
+function resetCashierScreen() { window.location.href = '/Cashier'; }
+</script>
+}

@@ -1,0 +1,382 @@
+@model List<MenuBoard.Models.MenuItem>
+@{ ViewData["Title"] = "Kiosk"; Layout = "_Layout"; }
+
+<style>
+    /* Custom CSS for the Sold Out Overlay */
+    .sold-out-card { position: relative; overflow: hidden; }
+    .sold-out-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(255, 255, 255, 0.6); display: flex; justify-content: center; align-items: center; z-index: 10; border-radius: 16px; }
+    .sold-out-stamp { border: 3px solid #dc3545; color: #dc3545; font-weight: 900; font-size: 1.2rem; padding: 5px 15px; transform: rotate(-15deg); text-transform: uppercase; letter-spacing: 2px; background: rgba(255,255,255,0.9); }
+    
+    /* Idle Modal */
+    #idleModal { background: rgba(0,0,0,0.8); z-index: 2000; }
+    
+    /* Floating Reset Button */
+    @@keyframes pulseReset {
+        0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7); }
+        70% { transform: scale(1.05); box-shadow: 0 0 0 15px rgba(220, 53, 69, 0); }
+        100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); }
+    }
+    #resetKioskBtn {
+        animation: pulseReset 2s infinite;
+        z-index: 9999;
+    }
+</style>
+
+<!-- Top Navbar -->
+<div class="navbar-custom d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex align-items-center gap-3">
+        <img src="~/images/dwcc-logo.png" alt="DWCC Logo" style="width: 45px; height: 45px; object-fit: contain;">
+        <div>
+            <h5 class="m-0 fw-bold">MENUBOARD</h5>
+            <small class="text-muted" style="font-size: 0.7rem; letter-spacing: 1px;">DWCC CANTEEN</small>
+        </div>
+    </div>
+    <div class="bg-brand-light px-3 py-1 rounded-pill fw-bold" style="font-size: 0.8rem;">● LIVE MENU</div>
+    <div class="bg-brand rounded-pill px-3 py-1 fw-bold" style="font-size: 0.8rem;">STUDENT + FACULTY</div>
+</div>
+
+<div class="container-fluid px-4">
+    <h1 class="fw-bold mb-1" id="greetingTitle">Lunch, made easy.</h1>
+    <p class="text-muted mb-4">See what's cooking today before you reach the counter.</p>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="d-flex gap-2 mb-4" id="categoryFilters">
+                <button class="btn btn-brand px-4 py-2 rounded-pill" onclick="filterMenu('All', this)">All items</button>
+                <button class="btn btn-light px-4 py-2 rounded-pill border" onclick="filterMenu('Rice meals', this)">Rice meals</button>
+                <button class="btn btn-light px-4 py-2 rounded-pill border" onclick="filterMenu('Snacks', this)">Snacks</button>
+                <button class="btn btn-light px-4 py-2 rounded-pill border" onclick="filterMenu('Drinks', this)">Drinks</button>
+                <button class="btn btn-light px-4 py-2 rounded-pill border" onclick="filterMenu('Desserts', this)">Desserts</button>
+            </div>
+
+            <div id="featuredSection">
+                @foreach (var item in Model.Where(i => i.IsFeatured))
+                {
+                    var sold = item.Status == MenuBoard.Models.ItemStatus.SoldOut;
+                    <div class="card bg-brand text-white mb-4 p-4 d-flex flex-row justify-content-between align-items-center featured-card position-relative @(sold ? "sold-out-card" : "")" data-category="@item.Category">
+                        @if(sold) { <div class="sold-out-overlay"><div class="sold-out-stamp">Sold Out</div></div> }
+                        <div>
+                            <span class="badge bg-white text-brand mb-2">Today's Special</span>
+                            <h2 class="fw-bold m-0">@item.Name</h2>
+                            <p class="m-0 opacity-75">@item.Description</p>
+                        </div>
+                        <div class="text-end">
+                            <h2 class="fw-bold m-0">₱@item.Price.ToString("F0")</h2>
+                            @if (item.Stock > 5) { <div class="text-white-50 small fw-bold mb-1" style="font-size: 0.8rem;">@item.Stock in stock</div> }
+                            else if (item.Stock > 0) { <div class="text-warning small fw-bold mb-1" style="font-size: 0.8rem;">Only @item.Stock left!</div> }
+                            <button class="btn btn-light text-brand fw-bold mt-2 rounded-pill px-4" onclick="addToCart(@item.Id, '@item.Name', @item.Price)" @(sold ? "disabled" : "")>+ Add</button>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <h5 class="fw-bold mb-3" id="gridTitle">Popular today</h5>
+            <div class="row g-3" id="menuGrid">
+                @foreach (var item in Model.Where(i => !i.IsFeatured))
+                {
+                    var sold = item.Status == MenuBoard.Models.ItemStatus.SoldOut;
+                    <div class="col-md-6 menu-item-card" data-category="@item.Category">
+                        <div class="card p-3 h-100 position-relative @(sold ? "sold-out-card" : "")">
+                            @if(sold) { <div class="sold-out-overlay"><div class="sold-out-stamp">Sold Out</div></div> }
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <span class="badge bg-light text-dark border mb-2 item-badge">@item.Category</span>
+                                    <h5 class="fw-bold mb-1">@item.Name</h5>
+                                    <p class="text-muted small mb-2">@item.Description</p>
+                                    @if (item.Stock > 5) { <span class="badge bg-secondary bg-opacity-10 text-secondary mt-1">@item.Stock in stock</span> }
+                                    else if (item.Stock > 0) { <span class="badge bg-danger bg-opacity-10 text-danger mt-1">Only @item.Stock left!</span> }
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-end mt-auto pt-3">
+                                <h4 class="fw-bold m-0">₱@item.Price.ToString("F0")</h4>
+                                <button class="btn btn-brand rounded-circle p-2 lh-1" style="width:36px; height:36px;" onclick="addToCart(@item.Id, '@item.Name', @item.Price)" @(sold ? "disabled" : "")>+</button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+            <div id="noItemsMessage" class="text-center py-5 d-none"><h4 class="text-muted">No items found in this category.</h4></div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card p-4 sticky-top" style="top: 20px;">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold m-0">Your order</h5>
+                    <div class="d-flex align-items-center gap-3">
+                        <button class="btn btn-sm btn-link text-danger text-decoration-none p-0 fw-bold" onclick="clearCart()" id="clearCartBtn" style="display: none; font-size: 0.8rem;">Clear</button>
+                        <span class="badge bg-brand-light rounded-pill px-3 py-1" id="cartItemCount">0 items</span>
+                    </div>
+                </div>
+                <p class="text-muted small border-bottom pb-3">Add your picks here. The cashier will confirm your order and payment at the counter.</p>
+                <div id="cartItems" class="mb-3"><p class="text-muted text-center py-4">Your order is empty.</p></div>
+                
+                <div class="d-flex justify-content-between fw-bold fs-5 border-top pt-3 mb-3">
+                    <span>Estimated total</span><span id="cartTotal">₱0.00</span>
+                </div>
+
+                <div class="mb-3">
+                    <p class="small text-muted fw-bold mb-2">ORDER TYPE</p>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-outline-dark w-50 py-2 fw-bold order-type-btn" onclick="setOrderType('Dine In', this)" id="btnDineIn" disabled>Dine In</button>
+                        <button class="btn btn-outline-dark w-50 py-2 fw-bold order-type-btn" onclick="setOrderType('Take Out', this)" id="btnTakeOut" disabled>Take Out</button>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <p class="small text-muted fw-bold mb-2">PAYMENT METHOD</p>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-outline-dark w-50 py-2 fw-bold payment-btn" onclick="setPaymentMethod('Cash', this)" id="btnCash" disabled>Cash</button>
+                        <button class="btn btn-outline-dark w-50 py-2 fw-bold payment-btn" onclick="setPaymentMethod('QR', this)" id="btnQR" disabled>QR Code</button>
+                    </div>
+                </div>
+
+                <button class="btn btn-brand w-100 py-3 fs-5" onclick="placeOrder()" id="checkoutBtn" disabled>Review & place pre-order →</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Floating Reset Button -->
+<button class="btn btn-danger position-fixed shadow-lg rounded-circle d-none" id="resetKioskBtn" 
+        style="bottom: 30px; left: 30px; width: 65px; height: 65px; border: 3px solid white;" 
+        onclick="manualReset()" title="Clear & Start Over">
+    <span style="font-size: 1.8rem; font-weight: bold;">↻</span>
+</button>
+
+@section Scripts {
+<script>
+let cart = [];
+let selectedOrderType = "";
+let selectedPaymentMethod = "";
+
+const beepSound = new Audio('https://actions.google.com/sounds/v1/cart/add_to_cart.ogg');
+const successSound = new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');
+
+let idleTimer, idleCountdown, idleTimeLeft = 15;
+
+document.addEventListener("DOMContentLoaded", function() {
+    const hour = new Date().getHours();
+    const title = document.getElementById('greetingTitle');
+    if (hour < 12) title.innerText = "Good morning, DWCC!";
+    else if (hour < 18) title.innerText = "Good afternoon, DWCC!";
+    else title.innerText = "Good evening, DWCC!";
+});
+
+// --- IDLE TIMER LOGIC ---
+function resetIdleTimer() {
+    clearTimeout(idleTimer);
+    if (cart.length > 0) {
+        idleTimer = setTimeout(showIdleWarning, 60000); // 60 seconds
+    }
+}
+
+document.addEventListener("mousemove", resetIdleTimer);
+document.addEventListener("click", resetIdleTimer);
+document.addEventListener("keypress", resetIdleTimer);
+document.addEventListener("touchstart", resetIdleTimer);
+
+function showIdleWarning() {
+    if (cart.length === 0) return;
+    idleTimeLeft = 15;
+    document.body.insertAdjacentHTML('beforeend', `
+        <div class="modal fade show d-block" id="idleModal">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content p-4 border-0 text-center" style="border-radius: 20px;">
+                    <div style="font-size: 3rem; color: #f59e0b;" class="mb-2">⏳</div>
+                    <h3 class="fw-bold mb-2">Are you still there?</h3>
+                    <p class="text-muted small mb-4">Your order will be cleared to let others use the kiosk.</p>
+                    <h1 class="fw-bold text-brand mb-4" id="idleCountdown" style="font-size: 3rem;">15</h1>
+                    <button class="btn btn-brand w-100 py-3 fs-5 fw-bold" onclick="cancelIdleWarning()">Yes, I'm still here</button>
+                </div>
+            </div>
+        </div>
+    `);
+    idleCountdown = setInterval(() => {
+        idleTimeLeft--;
+        const countEl = document.getElementById('idleCountdown');
+        if (countEl) countEl.innerText = idleTimeLeft;
+        if (idleTimeLeft <= 0) {
+            clearInterval(idleCountdown);
+            document.getElementById('idleModal').remove();
+            cart = []; selectedOrderType = ""; selectedPaymentMethod = "";
+            renderCart();
+            resetIdleTimer();
+        }
+    }, 1000);
+}
+
+function cancelIdleWarning() {
+    clearInterval(idleCountdown);
+    document.getElementById('idleModal').remove();
+    resetIdleTimer();
+}
+
+// --- CART LOGIC ---
+function addToCart(id, name, price) {
+    const line = cart.find(l => l.id === id);
+    if (line) line.qty++; else cart.push({ id, name, price, qty: 1 });
+    beepSound.currentTime = 0; beepSound.play().catch(e => {});
+    renderCart();
+    resetIdleTimer();
+}
+
+function setOrderType(type, btn) {
+    selectedOrderType = type;
+    document.getElementById('btnDineIn').className = 'btn btn-outline-dark w-50 py-2 fw-bold';
+    document.getElementById('btnTakeOut').className = 'btn btn-outline-dark w-50 py-2 fw-bold';
+    btn.className = 'btn btn-brand w-50 py-2 fw-bold shadow';
+    checkCheckoutButton();
+}
+
+function setPaymentMethod(type, btn) {
+    selectedPaymentMethod = type;
+    document.getElementById('btnCash').className = 'btn btn-outline-dark w-50 py-2 fw-bold';
+    document.getElementById('btnQR').className = 'btn btn-outline-dark w-50 py-2 fw-bold';
+    btn.className = 'btn btn-brand w-50 py-2 fw-bold shadow';
+    checkCheckoutButton();
+}
+
+function checkCheckoutButton() {
+    const btn = document.getElementById('checkoutBtn');
+    if (cart.length > 0 && selectedOrderType !== "" && selectedPaymentMethod !== "") {
+        btn.disabled = false;
+    } else {
+        btn.disabled = true;
+    }
+}
+
+function clearCart() {
+    if(confirm("Remove all items from your order?")) { 
+        cart = []; selectedOrderType = ""; selectedPaymentMethod = "";
+        document.getElementById('btnDineIn').className = 'btn btn-outline-dark w-50 py-2 fw-bold';
+        document.getElementById('btnTakeOut').className = 'btn btn-outline-dark w-50 py-2 fw-bold';
+        document.getElementById('btnCash').className = 'btn btn-outline-dark w-50 py-2 fw-bold';
+        document.getElementById('btnQR').className = 'btn btn-outline-dark w-50 py-2 fw-bold';
+        renderCart(); 
+        resetIdleTimer();
+    }
+}
+
+function manualReset() {
+    if (confirm("Start a new order? This will clear the current cart.")) {
+        cart = []; selectedOrderType = ""; selectedPaymentMethod = "";
+        document.getElementById('btnDineIn').className = 'btn btn-outline-dark w-50 py-2 fw-bold';
+        document.getElementById('btnTakeOut').className = 'btn btn-outline-dark w-50 py-2 fw-bold';
+        document.getElementById('btnCash').className = 'btn btn-outline-dark w-50 py-2 fw-bold';
+        document.getElementById('btnQR').className = 'btn btn-outline-dark w-50 py-2 fw-bold';
+        renderCart();
+        clearTimeout(idleTimer);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+}
+
+function renderCart() {
+    const container = document.getElementById('cartItems');
+    const countEl = document.getElementById('cartItemCount');
+    const totalEl = document.getElementById('cartTotal');
+    const clearBtn = document.getElementById('clearCartBtn');
+    const resetBtn = document.getElementById('resetKioskBtn');
+    const btnDine = document.getElementById('btnDineIn');
+    const btnTake = document.getElementById('btnTakeOut');
+    const btnCash = document.getElementById('btnCash');
+    const btnQR = document.getElementById('btnQR');
+
+    if (cart.length === 0) {
+        container.innerHTML = '<p class="text-muted text-center py-4">Your order is empty.</p>';
+        countEl.innerText = '0 items'; totalEl.innerText = '₱0.00'; clearBtn.style.display = 'none';
+        resetBtn.classList.add('d-none');
+        btnDine.disabled = true; btnTake.disabled = true; btnCash.disabled = true; btnQR.disabled = true;
+        checkCheckoutButton();
+        return;
+    }
+
+    resetBtn.classList.remove('d-none');
+    btnDine.disabled = false; btnTake.disabled = false; btnCash.disabled = false; btnQR.disabled = false;
+    clearBtn.style.display = 'block'; 
+
+    let html = ''; let total = 0; let count = 0;
+    cart.forEach((l, index) => {
+        const itemTotal = l.price * l.qty;
+        total += itemTotal; count += l.qty;
+        html += `<div class="d-flex justify-content-between align-items-center mb-2"><div><h6 class="m-0 fw-bold">${l.name}</h6><small class="text-muted">₱${l.price} × ${l.qty}</small></div><div class="d-flex align-items-center gap-2"><span class="fw-bold">₱${itemTotal.toFixed(2)}</span><button class="btn btn-sm btn-outline-danger border-0" onclick="removeFromCart(${index})">×</button></div></div>`;
+    });
+
+    container.innerHTML = html;
+    countEl.innerText = count + ' items'; totalEl.innerText = '₱' + total.toFixed(2);
+    checkCheckoutButton();
+}
+
+function removeFromCart(index) { cart.splice(index, 1); renderCart(); resetIdleTimer(); }
+
+function filterMenu(category, btn) {
+    document.querySelectorAll('#categoryFilters button').forEach(b => b.className = 'btn btn-light px-4 py-2 rounded-pill border');
+    btn.className = 'btn btn-brand px-4 py-2 rounded-pill';
+    let visibleCount = 0;
+
+    document.querySelectorAll('.featured-card').forEach(card => {
+        const itemCat = card.getAttribute('data-category');
+        if (category === 'All' || itemCat === category) { card.style.display = 'flex'; visibleCount++; } else { card.style.display = 'none'; }
+    });
+
+    document.querySelectorAll('.menu-item-card').forEach(card => {
+        const itemCat = card.getAttribute('data-category');
+        if (category === 'All' || itemCat === category) { card.style.display = 'block'; visibleCount++; } else { card.style.display = 'none'; }
+    });
+
+    const gridTitle = document.getElementById('gridTitle');
+    const noItemsMsg = document.getElementById('noItemsMessage');
+
+    if (visibleCount === 0) { noItemsMsg.classList.remove('d-none'); gridTitle.classList.add('d-none'); } 
+    else { noItemsMsg.classList.add('d-none'); gridTitle.classList.remove('d-none'); gridTitle.innerText = category === 'All' ? 'Popular today' : `${category} menu`; }
+}
+
+async function placeOrder() {
+    if (cart.length === 0 || selectedOrderType === "" || selectedPaymentMethod === "") return;
+    clearTimeout(idleTimer);
+    document.getElementById('checkoutBtn').innerText = "Processing...";
+    
+    const payload = { orderType: selectedOrderType, paymentMethod: selectedPaymentMethod, cart: cart.map(l => ({ id: l.id, qty: l.qty })) };
+    
+    const res = await fetch('/Kiosk/PlaceOrder', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+    });
+    
+    if (res.ok) {
+        const data = await res.json();
+        successSound.play().catch(e => {});
+
+        let qrHtml = "";
+        if (selectedPaymentMethod === "QR") {
+            qrHtml = `<div class="text-center mt-3"><img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${data.code}" alt="QR Code" class="img-fluid border p-2 rounded"><p class="small text-muted mt-2">Scan to pay ₱${data.total.toFixed(2)}</p></div>`;
+        }
+
+        document.body.insertAdjacentHTML('beforeend', `
+        <div class="modal fade show d-block" style="background:rgba(0,0,0,0.5); z-index: 1050;" id="receiptModal">
+            <div class="modal-dialog modal-dialog-centered"><div class="modal-content p-4 border-0" style="border-radius: 20px;"><div class="text-center position-relative">
+                <button type="button" class="btn-close position-absolute top-0 end-0" onclick="closeReceipt()"></button>
+                <div class="bg-brand-light text-brand rounded-pill d-inline-block px-3 py-1 fw-bold mb-3 small mt-2">PRE-ORDER RECEIVED</div>
+                <h2 class="fw-bold mb-1">You're all set.</h2>
+                <div class="d-flex justify-content-center gap-2 mb-3"><span class="badge bg-dark">${selectedOrderType}</span><span class="badge bg-secondary">${selectedPaymentMethod}</span></div>
+                <div class="bg-brand text-white p-4 rounded-4 mb-4"><div class="small text-white-50 fw-bold mb-1">YOUR ORDER CODE</div><div class="display-4 fw-bold font-monospace" style="color: #E2B95B;">${data.code}</div></div>
+                
+                ${qrHtml}
+
+                <div class="text-start mt-4 mb-4"><div class="d-flex justify-content-between text-muted small mb-2"><span>ORDER SUMMARY</span><span>${cart.length} items</span></div>${cart.map(c => `<div class="d-flex justify-content-between mb-1"><span>${c.name}</span><span>₱${(c.price * c.qty).toFixed(2)}</span></div>`).join('')}<div class="d-flex justify-content-between fw-bold fs-5 border-top pt-2 mt-2"><span>TOTAL</span><span>₱${data.total.toFixed(2)}</span></div></div>
+                <div class="alert alert-warning py-2 small fw-bold mb-3" id="kioskTimer">Screen resets in 15s...</div>
+                <button class="btn btn-light border w-100 py-3 fw-bold" onclick="closeReceipt()">Done</button>
+            </div></div></div>
+        </div>`);
+
+        let timeLeft = 15; const timerEl = document.getElementById('kioskTimer');
+        window.kioskTimeout = setInterval(() => { timeLeft--; if (timeLeft > 0) { timerEl.innerText = `Screen resets in ${timeLeft}s...`; } else { clearInterval(window.kioskTimeout); closeReceipt(); } }, 1000);
+    } else { alert("Error placing order."); document.getElementById('checkoutBtn').innerText = "Review & place pre-order →"; }
+}
+
+function closeReceipt() {
+    if (window.kioskTimeout) clearInterval(window.kioskTimeout);
+    const modalContent = document.querySelector('#receiptModal .modal-content');
+    modalContent.innerHTML = `<div class="text-center py-5"><div style="font-size: 4rem; color: #0F4C3A;" class="mb-3">✔</div><h2 class="fw-bold text-brand">Thank you!</h2><p class="text-muted">Your order has been sent to the cashier.</p><p class="small text-muted mt-4">Resetting screen for the next student...</p></div>`;
+    setTimeout(() => { document.getElementById('receiptModal').remove(); cart = []; selectedOrderType = ""; selectedPaymentMethod = ""; renderCart(); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 3000);
+}
+</script>
+}

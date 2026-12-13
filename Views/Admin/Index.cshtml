@@ -1,0 +1,218 @@
+@model List<MenuBoard.Models.MenuItem>
+@{ ViewData["Title"] = "Admin Menu"; Layout = "_Layout"; }
+
+<!-- Top Navbar -->
+<div class="navbar-custom d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex align-items-center gap-3">
+        <img src="~/images/dwcc-logo.png" alt="DWCC Logo" style="width: 45px; height: 45px; object-fit: contain;">
+        <div>
+            <h5 class="m-0 fw-bold">MENUBOARD</h5>
+            <small class="text-muted" style="font-size: 0.7rem; letter-spacing: 1px;">DWCC CANTEEN</small>
+        </div>
+    </div>
+    <div class="d-flex gap-4 fw-bold small text-muted">
+        <a href="/Admin" class="text-dark text-decoration-none">MENU</a>
+        <a href="/Admin/Orders" class="text-muted text-decoration-none">ORDERS</a>
+        <a href="/Admin/Activity" class="text-muted text-decoration-none">ACTIVITY</a>
+    </div>
+    <div class="bg-brand rounded-pill px-3 py-1 fw-bold" style="font-size: 0.8rem;">
+        CANTEEN ADMIN
+    </div>
+</div>
+
+<div class="container-fluid px-4">
+    <!-- Header & Kiosk Toggle -->
+    <div class="d-flex justify-content-between align-items-end mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Menu & availability</h2>
+            <p class="text-muted mb-0">Keep today's menu accurate for every student in line.</p>
+        </div>
+        <div class="d-flex align-items-center gap-3">
+            
+            <!-- Kiosk Toggle Button -->
+            <form asp-action="ToggleKiosk" method="post" class="m-0">
+                @if (ViewBag.KioskStatus == "Open")
+                {
+                    <button type="submit" class="btn btn-success fw-bold px-4 py-2 d-flex align-items-center gap-2 shadow-sm">
+                        <span class="spinner-grow spinner-grow-sm" role="status" aria-hidden="true"></span>
+                        Kiosk is OPEN (Click to Close)
+                    </button>
+                }
+                else
+                {
+                    <button type="submit" class="btn btn-danger fw-bold px-4 py-2 d-flex align-items-center gap-2 shadow-sm">
+                        🛑 Kiosk is CLOSED (Click to Open)
+                    </button>
+                }
+            </form>
+
+            <button class="btn btn-brand px-4 py-2" data-bs-toggle="modal" data-bs-target="#addItemModal">+ Add menu item</button>
+        </div>
+    </div>
+
+    <!-- Low Stock Alert Banner -->
+    @if (Model.Any(i => i.Stock > 0 && i.Stock < 5))
+    {
+        var lowStockItems = Model.Where(i => i.Stock > 0 && i.Stock < 5).Select(i => i.Name).ToList();
+        <div class="alert alert-warning border-warning shadow-sm d-flex align-items-center mb-4">
+            <span class="fs-4 me-3">⚠️</span>
+            <div>
+                <strong>Action Needed:</strong> The following items are running low on stock: 
+                <span class="fw-bold text-danger">@string.Join(", ", lowStockItems)</span>.
+                Please restock soon.
+            </div>
+        </div>
+    }
+
+    <!-- Stats Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card p-3 bg-white">
+                <h3 class="fw-bold m-0 text-success">@Model.Count(i => i.Status == MenuBoard.Models.ItemStatus.Available)</h3>
+                <small class="text-muted fw-bold">Available</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-3 bg-white">
+                <h3 class="fw-bold m-0 text-warning">@Model.Count(i => i.Status == MenuBoard.Models.ItemStatus.LowStock)</h3>
+                <small class="text-muted fw-bold">Low stock</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-3 bg-white">
+                <h3 class="fw-bold m-0 text-danger">@Model.Count(i => i.Status == MenuBoard.Models.ItemStatus.SoldOut)</h3>
+                <small class="text-muted fw-bold">Sold out</small>
+            </div>
+        </div>
+        <!-- Today's Sales Card -->
+        <div class="col-md-3">
+            <div class="card p-3 bg-brand text-white border-0">
+                <h3 class="fw-bold m-0">₱@ViewBag.TodaysSales.ToString("F0")</h3>
+                <small class="fw-bold opacity-75">Today's Sales</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Instant Search Bar -->
+    <div class="mb-3">
+        <input type="text" id="searchInput" class="form-control w-50" placeholder="🔍 Search menu by name..." onkeyup="filterTable()">
+    </div>
+
+    <!-- Menu Table -->
+    <div class="card p-4">
+        <table class="table table-hover align-middle" id="menuTable">
+            <thead class="text-muted small">
+                <tr>
+                    <th>ITEM</th>
+                    <th>CATEGORY</th>
+                    <th>PRICE</th>
+                    <th>STOCK & AVAILABILITY</th>
+                    <th>ACTION</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td class="fw-bold">@item.Name</td>
+                        <td>@item.Category</td>
+                        <td class="fw-bold">₱@item.Price.ToString("F2")</td>
+                        
+                        <!-- Combined Stock and Status -->
+                        <td>
+                            <form asp-action="UpdateStatus" method="post" class="d-flex gap-2 align-items-center">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <input type="number" name="stock" value="@item.Stock" class="form-control form-control-sm" style="width: 75px;" onchange="this.form.submit()" title="Stock" />
+                                
+                                <select name="status" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                                    <option value="Available" selected="@(item.Status == MenuBoard.Models.ItemStatus.Available)">Available</option>
+                                    <option value="LowStock" selected="@(item.Status == MenuBoard.Models.ItemStatus.LowStock)">Low Stock</option>
+                                    <option value="SoldOut" selected="@(item.Status == MenuBoard.Models.ItemStatus.SoldOut)">Sold Out</option>
+                                </select>
+                            </form>
+                        </td>
+                        
+                        <td>
+                            <!-- Edit Button -->
+                            <a href="/Admin/EditItem/@item.Id" class="btn btn-sm btn-light border fw-bold text-decoration-none">Edit</a>
+                            
+                            <!-- Delete Button -->
+                            <form asp-action="DeleteItem" method="post" onsubmit="return confirm('Are you sure you want to delete @item.Name? This cannot be undone.')" class="d-inline">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger border-0 fw-bold ms-1">✖</button>
+                            </form>
+
+                            <!-- Toggle Featured Star -->
+                            <form asp-action="ToggleFeatured" method="post" class="d-inline">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <button type="submit" class="btn btn-sm border-0 fs-5 p-0 ms-2 text-decoration-none" title="Toggle Special">
+                                    @(item.IsFeatured ? "⭐" : "☆")
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal for Adding Items -->
+<div class="modal fade" id="addItemModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content" style="border-radius: 16px;">
+      <div class="modal-header border-0">
+        <h5 class="modal-title fw-bold">Add New Menu Item</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form asp-action="AddItem" method="post">
+          <div class="modal-body">
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Item Name</label>
+                <input type="text" name="name" class="form-control" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Category</label>
+                <select name="category" class="form-select">
+                    <option>Rice meals</option>
+                    <option>Snacks</option>
+                    <option>Drinks</option>
+                    <option>Desserts</option>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Price (₱)</label>
+                <input type="number" step="0.01" name="price" class="form-control" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Initial Stock</label>
+                <input type="number" name="stock" class="form-control" value="50" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Description</label>
+                <textarea name="description" class="form-control" rows="2"></textarea>
+            </div>
+          </div>
+          <div class="modal-footer border-0">
+            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-brand">Save Item</button>
+          </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+    // Search Bar Filter Logic
+    function filterTable() {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        const rows = document.querySelectorAll('#menuTable tbody tr');
+        
+        rows.forEach(row => {
+            const text = row.innerText.toLowerCase();
+            row.style.display = text.includes(query) ? '' : 'none';
+        });
+    }
+</script>
+}

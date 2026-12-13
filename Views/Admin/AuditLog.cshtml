@@ -1,0 +1,33 @@
+@model List<MenuBoard.Models.AuditLog>
+@{ ViewData["Title"] = "Audit Log"; Layout = "_Layout"; }
+
+<div class="navbar-custom d-flex justify-content-between align-items-center mb-4">
+    <h4 class="fw-bold m-0">System Audit Log</h4>
+    <a href="/Admin" class="btn btn-outline-dark btn-sm fw-bold">← Back to Menu</a>
+</div>
+
+<div class="container-fluid px-4">
+    <div class="card p-4">
+        <table class="table table-striped align-middle">
+            <thead class="text-muted small">
+                <tr>
+                    <th>DATE & TIME</th>
+                    <th>STAFF</th>
+                    <th>ACTION</th>
+                    <th>DETAILS</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var log in Model)
+                {
+                    <tr>
+                        <td class="small text-muted">@log.When.ToString("MMM dd, yyyy - hh:mm tt")</td>
+                        <td><span class="badge bg-secondary">@log.Who</span></td>
+                        <td class="fw-bold text-brand">@log.Action</td>
+                        <td>@log.Details</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

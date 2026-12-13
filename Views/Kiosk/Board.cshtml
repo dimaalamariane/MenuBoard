@@ -1,0 +1,68 @@
+@model List<MenuBoard.Models.Order>
+@{ ViewData["Title"] = "Queue Board"; Layout = null; }
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Auto refresh every 5 seconds -->
+    <meta http-equiv="refresh" content="5">
+    <title>DWCC Canteen - Live Queue</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <style>
+        body { background-color: #0F4C3A; color: white; font-family: 'Inter', sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        .header { text-align: center; padding: 20px 0; border-bottom: 2px solid rgba(255,255,255,0.1); }
+        .queue-item { display: flex; justify-content: space-between; align-items: center; padding: 15px 40px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .now-serving { background-color: #E2B95B; color: #0F4C3A; border-radius: 16px; margin: 10px 20px; padding: 25px 40px; border-bottom: none; }
+        .code-text { font-size: 3.5rem; font-weight: 900; letter-spacing: 5px; line-height: 1; }
+        .now-serving .code-text { font-size: 5rem; text-shadow: 2px 2px 0px rgba(0,0,0,0.1); }
+        .label-text { font-size: 1.5rem; font-weight: 700; text-transform: uppercase; opacity: 0.7; }
+        .footer { margin-top: auto; text-align: center; padding: 20px; font-size: 1rem; opacity: 0.5; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <img src="~/images/dwcc-logo.png" alt="DWCC Logo" style="width: 70px; height: 70px; filter: brightness(0) invert(1);">
+        <h1 class="fw-bold mt-3">DWCC CANTEEN QUEUE</h1>
+        <p class="mb-0">Please watch the screen for your order code.</p>
+    </div>
+
+    <div class="flex-grow-1 d-flex flex-column justify-content-center mt-3">
+        @if (Model.Count == 0)
+        {
+            <div class="text-center">
+                <h1 class="display-3 fw-bold opacity-50">No pending orders</h1>
+            </div>
+        }
+        else
+        {
+            var first = Model.First();
+            var rest = Model.Skip(1).ToList();
+
+            <!-- First order is "Now Serving" -->
+            <div class="queue-item now-serving shadow-lg">
+                <div class="label-text">NOW SERVING</div>
+                <div class="code-text">@first.Code</div>
+                <div class="badge bg-dark fs-6">@first.OrderType • @first.PaymentMethod</div>
+            </div>
+
+            <!-- The rest are "Preparing" -->
+            <div class="mt-4">
+                @foreach (var order in rest)
+                {
+                    <div class="queue-item">
+                        <div class="label-text text-white-50">Preparing</div>
+                        <div class="code-text opacity-75">@order.Code</div>
+                        <div class="badge bg-secondary fs-6">@order.OrderType</div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="footer">
+        MenuBoard &copy; 2026 - Divine Word College of Calapan
+    </div>
+</body>
+</html>
